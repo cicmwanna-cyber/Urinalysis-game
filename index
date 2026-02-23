@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="en" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Urinalysis Lab Game</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&amp;display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Nunito', sans-serif; }
+    .sample-tube {
+      background: linear-gradient(to bottom, transparent 10%, var(--sample-color) 10%);
+      border-radius: 0 0 50% 50%;
+      position: relative;
+      overflow: hidden;
+    }
+    .sample-tube::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 10%;
+      background: #94a3b8;
+      border-radius: 4px 4px 0 0;
+    }
+    .bubble {
+      position: absolute;
+      background: rgba(255,255,255,0.4);
+      border-radius: 50%;
+      animation: rise 2s infinite ease-in;
+    }
+    @keyframes rise {
+      0% { transform: translateY(0) scale(1); opacity: 0.6; }
+      100% { transform: translateY(-60px) scale(0.5); opacity: 0; }
+    }
+    .pulse-glow {
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.4); }
+      50% { box-shadow: 0 0 0 10px rgba(34, 197, 94, 0); }
+    }
+    .shake {
+      animation: shake 0.5s ease-in-out;
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px); }
+      75% { transform: translateX(5px); }
+    }
+    .slide-in {
+      animation: slideIn 0.4s ease-out;
+    }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .confetti {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      animation: confettiFall 1s ease-out forwards;
+    }
+    @keyframes confettiFall {
+      0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(100px) rotate(720deg); opacity: 0; }
+    }
+  </style>
+  <style>body { box-sizing: border-box; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full">
+  <div id="app" class="h-full w-full overflow-auto" style="background: linear-gradient(135deg, #1e293b 0%, #0f172a 50%, #1e1b4b 100%);"><!-- Home Screen -->
+   <div id="home-screen" class="h-full flex flex-col items-center justify-center p-6 slide-in overflow-auto">
+    <div class="text-center max-w-2xl w-full">
+     <div class="text-6xl mb-4">
+      🧪
+     </div>
+     <h1 id="title-text" class="text-3xl font-extrabold text-white mb-3">Urinalysis Lab</h1>
+     <p id="welcome-text" class="text-base text-slate-300 mb-6">Become a lab technician! Analyze urine samples and diagnose patients correctly.</p>
+     <div class="mb-6"><input type="text" id="player-name" placeholder="Enter your name" class="w-full bg-slate-700 text-white font-semibold py-3 px-4 rounded-xl text-base placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+     </div><button onclick="startGame()" class="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3 px-6 rounded-xl text-lg transition-all transform hover:scale-105 pulse-glow mb-4"> 🔬 Start Game </button>
+     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+      <div class="bg-slate-800/50 rounded-xl p-4 text-left">
+       <p class="text-sm font-semibold text-emerald-400 mb-2">How to Play:</p>
+       <ul class="text-sm text-slate-300 space-y-1">
+        <li>• Observe the sample color &amp; properties</li>
+        <li>• Read the test strip results</li>
+        <li>• Choose the correct diagnosis</li>
+        <li>• Earn points for accuracy!</li>
+       </ul>
+      </div>
+      <div class="bg-slate-800/50 rounded-xl p-4">
+       <p class="text-sm font-semibold text-amber-400 mb-3 flex items-center gap-2">🏆 Leaderboard</p>
+       <div id="leaderboard-list" class="space-y-2 text-sm">
+        <p class="text-slate-400">No scores yet. Be the first!</p>
+       </div>
+      </div>
+     </div>
+    </div>
+   </div><!-- Game Screen -->
+   <div id="game-screen" class="h-full flex flex-col p-4 hidden"><!-- Header -->
+    <div class="flex justify-between items-center mb-4"><button onclick="goHome()" class="bg-slate-700 hover:bg-slate-600 text-white font-semibold py-2 px-4 rounded-lg text-sm transition-all flex items-center gap-2"> 🏠 Home </button>
+     <div class="flex items-center gap-4"><span class="text-slate-300 font-semibold text-base" id="player-display">Tech</span> <span class="text-emerald-400 font-bold text-base">Score: <span id="score">0</span></span> <span class="text-slate-400 text-sm">Round <span id="round">1</span>/5</span>
+     </div><button onclick="restartGame()" class="bg-amber-500 hover:bg-amber-600 text-white font-semibold py-2 px-4 rounded-lg text-sm transition-all flex items-center gap-2"> 🔄 Restart </button>
+    </div><!-- Sample Display -->
+    <div class="flex-1 flex flex-col lg:flex-row gap-4 overflow-auto"><!-- Left: Sample Tube -->
+     <div class="flex-1 bg-slate-800/60 rounded-2xl p-4 flex flex-col items-center justify-center">
+      <p class="text-slate-400 text-sm mb-3">Patient Sample #<span id="patient-num">001</span></p>
+      <div id="sample-tube" class="sample-tube w-20 h-36 border-2 border-slate-600 mb-4" style="--sample-color: #f59e0b;">
+       <div class="bubble" style="width: 6px; height: 6px; bottom: 20%; left: 30%; animation-delay: 0s;"></div>
+       <div class="bubble" style="width: 4px; height: 4px; bottom: 30%; left: 60%; animation-delay: 0.5s;"></div>
+       <div class="bubble" style="width: 5px; height: 5px; bottom: 15%; left: 45%; animation-delay: 1s;"></div>
+      </div>
+      <div id="sample-properties" class="text-center">
+       <p class="text-white font-semibold text-base mb-1">Color: <span id="color-desc" class="text-amber-400">Dark Yellow</span></p>
+       <p class="text-slate-300 text-sm">Clarity: <span id="clarity-desc">Slightly Cloudy</span></p>
+      </div>
+     </div><!-- Right: Test Results & Options -->
+     <div class="flex-1 flex flex-col gap-4"><!-- Test Strip Results -->
+      <div class="bg-slate-800/60 rounded-2xl p-4">
+       <h3 class="text-white font-bold text-base mb-3 flex items-center gap-2">📋 Test Strip Results</h3>
+       <div id="test-results" class="grid grid-cols-2 gap-2 text-sm">
+        <div class="bg-slate-700/50 rounded-lg p-2"><span class="text-slate-400">pH:</span> <span id="ph-value" class="text-white font-semibold ml-1">6.0</span>
+        </div>
+        <div class="bg-slate-700/50 rounded-lg p-2"><span class="text-slate-400">Protein:</span> <span id="protein-value" class="text-white font-semibold ml-1">Negative</span>
+        </div>
+        <div class="bg-slate-700/50 rounded-lg p-2"><span class="text-slate-400">Glucose:</span> <span id="glucose-value" class="text-white font-semibold ml-1">Negative</span>
+        </div>
+        <div class="bg-slate-700/50 rounded-lg p-2"><span class="text-slate-400">Blood:</span> <span id="blood-value" class="text-white font-semibold ml-1">Negative</span>
+        </div>
+        <div class="bg-slate-700/50 rounded-lg p-2"><span class="text-slate-400">WBC:</span> <span id="wbc-value" class="text-white font-semibold ml-1">Negative</span>
+        </div>
+        <div class="bg-slate-700/50 rounded-lg p-2"><span class="text-slate-400">Nitrites:</span> <span id="nitrite-value" class="text-white font-semibold ml-1">Negative</span>
+        </div>
+       </div>
+      </div><!-- Diagnosis Options -->
+      <div class="bg-slate-800/60 rounded-2xl p-4 flex-1">
+       <h3 class="text-white font-bold text-base mb-3">🩺 Select Diagnosis:</h3>
+       <div id="options" class="grid grid-cols-1 gap-2"><!-- Options populated by JS -->
+       </div>
+      </div>
+     </div>
+    </div><!-- Feedback Area -->
+    <div id="feedback" class="mt-4 hidden">
+     <div id="feedback-content" class="rounded-xl p-4 text-center"></div>
+    </div>
+   </div><!-- Results Screen -->
+   <div id="results-screen" class="h-full flex flex-col items-center justify-center p-6 hidden">
+    <div class="text-center max-w-md slide-in" id="results-container">
+     <div id="results-emoji" class="text-6xl mb-4">
+      🏆
+     </div>
+     <h2 class="text-2xl font-extrabold text-white mb-2">Game Complete!</h2>
+     <p class="text-base text-slate-300 mb-2">Final Score</p>
+     <p id="final-score" class="text-5xl font-extrabold text-emerald-400 mb-2">0</p>
+     <p id="results-message" class="text-base text-slate-400 mb-6">Great job, Lab Tech!</p>
+     <div class="space-y-3"><button onclick="restartGame()" class="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3 px-6 rounded-xl text-lg transition-all transform hover:scale-105"> 🔄 Play Again </button> <button onclick="goHome()" class="w-full bg-slate-700 hover:bg-slate-600 text-white font-bold py-3 px-6 rounded-xl text-lg transition-all"> 🏠 Home </button> <button onclick="exitGame()" class="w-full bg-rose-500/20 hover:bg-rose-500/30 text-rose-400 font-bold py-3 px-6 rounded-xl text-lg transition-all border border-rose-500/30"> 🚪 Exit Game </button>
+     </div>
+    </div>
+   </div><!-- Exit Confirmation -->
+   <div id="exit-modal" class="fixed inset-0 bg-black/70 flex items-center justify-center p-4 hidden z-50">
+    <div class="bg-slate-800 rounded-2xl p-6 max-w-sm w-full text-center slide-in">
+     <div class="text-4xl mb-3">
+      👋
+     </div>
+     <h3 class="text-xl font-bold text-white mb-2">Exit Game?</h3>
+     <p class="text-slate-400 text-sm mb-6">Thanks for playing Urinalysis Lab!</p>
+     <div class="space-y-2"><button onclick="confirmExit()" class="w-full bg-rose-500 hover:bg-rose-600 text-white font-bold py-2 px-4 rounded-xl text-base transition-all"> Yes, Exit </button> <button onclick="cancelExit()" class="w-full bg-slate-700 hover:bg-slate-600 text-white font-bold py-2 px-4 rounded-xl text-base transition-all"> Keep Playing </button>
+     </div>
+    </div>
+   </div>
+  </div>
+  <script>
+    // Game State
+    let score = 0;
+    let currentRound = 0;
+    let cases = [];
+    let leaderboard = [];
+    let currentPlayerName = '';
+
+    // Case Database
+    const allCases = [
+      {
+        color: '#f59e0b', colorName: 'Dark Yellow', clarity: 'Clear',
+        ph: '6.5', protein: 'Negative', glucose: 'Negative', blood: 'Negative', wbc: 'Negative', nitrites: 'Negative',
+        diagnosis: 'Dehydration', 
+        options: ['Dehydration', 'UTI', 'Diabetes', 'Normal'],
+        explanation: 'Dark yellow color with normal test results indicates concentrated urine from dehydration.'
+      },
+      {
+        color: '#fbbf24', colorName: 'Pale Yellow', clarity: 'Clear',
+        ph: '6.0', protein: 'Negative', glucose: 'Negative', blood: 'Negative', wbc: 'Negative', nitrites: 'Negative',
+        diagnosis: 'Normal', 
+        options: ['Normal', 'Kidney Disease', 'UTI', 'Dehydration'],
+        explanation: 'Pale yellow, clear urine with all negative results indicates healthy, well-hydrated patient.'
+      },
+      {
+        color: '#ef4444', colorName: 'Pink/Red', clarity: 'Slightly Cloudy',
+        ph: '6.0', protein: 'Trace', glucose: 'Negative', blood: 'Positive (+++)', wbc: 'Negative', nitrites: 'Negative',
+        diagnosis: 'Kidney Stones', 
+        options: ['Kidney Stones', 'UTI', 'Normal', 'Diabetes'],
+        explanation: 'Blood in urine with pink/red color suggests kidney stones or urinary tract trauma.'
+      },
+      {
+        color: '#fcd34d', colorName: 'Yellow', clarity: 'Cloudy',
+        ph: '8.0', protein: 'Trace', glucose: 'Negative', blood: 'Trace', wbc: 'Positive (++)', nitrites: 'Positive',
+        diagnosis: 'UTI', 
+        options: ['UTI', 'Normal', 'Dehydration', 'Kidney Disease'],
+        explanation: 'Positive WBC, nitrites, and cloudy appearance are classic signs of urinary tract infection.'
+      },
+      {
+        color: '#fef3c7', colorName: 'Very Pale', clarity: 'Clear',
+        ph: '5.5', protein: 'Negative', glucose: 'Positive (+++)', blood: 'Negative', wbc: 'Negative', nitrites: 'Negative',
+        diagnosis: 'Diabetes', 
+        options: ['Diabetes', 'Normal', 'UTI', 'Dehydration'],
+        explanation: 'High glucose in urine indicates uncontrolled diabetes (glucosuria).'
+      },
+      {
+        color: '#fef08a', colorName: 'Light Yellow', clarity: 'Foamy',
+        ph: '6.5', protein: 'Positive (+++)', glucose: 'Negative', blood: 'Negative', wbc: 'Negative', nitrites: 'Negative',
+        diagnosis: 'Kidney Disease', 
+        options: ['Kidney Disease', 'Normal', 'UTI', 'Dehydration'],
+        explanation: 'High protein and foamy appearance suggest kidney damage (proteinuria).'
+      },
+      {
+        color: '#a3e635', colorName: 'Bright Yellow', clarity: 'Clear',
+        ph: '6.0', protein: 'Negative', glucose: 'Negative', blood: 'Negative', wbc: 'Negative', nitrites: 'Negative',
+        diagnosis: 'Vitamin Supplements', 
+        options: ['Vitamin Supplements', 'Liver Disease', 'UTI', 'Normal'],
+        explanation: 'Bright fluorescent yellow is commonly caused by B-vitamin supplements (riboflavin).'
+      },
+      {
+        color: '#d97706', colorName: 'Orange', clarity: 'Clear',
+        ph: '6.0', protein: 'Negative', glucose: 'Negative', blood: 'Negative', wbc: 'Negative', nitrites: 'Negative',
+        diagnosis: 'Liver Issue', 
+        options: ['Liver Issue', 'UTI', 'Normal', 'Kidney Stones'],
+        explanation: 'Orange urine can indicate bile in urine, suggesting liver or bile duct problems.'
+      }
+    ];
+
+    // Shuffle array
+    function shuffle(array) {
+      const arr = [...array];
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    // Screen Navigation
+    function showScreen(screenId) {
+      document.querySelectorAll('#home-screen, #game-screen, #results-screen').forEach(s => s.classList.add('hidden'));
+      document.getElementById(screenId).classList.remove('hidden');
+    }
+
+    function goHome() {
+      showScreen('home-screen');
+    }
+
+    function startGame() {
+      currentPlayerName = document.getElementById('player-name').value.trim() || 'Lab Tech';
+      score = 0;
+      currentRound = 0;
+      cases = shuffle(allCases).slice(0, 5);
+      document.getElementById('score').textContent = '0';
+      document.getElementById('player-display').textContent = currentPlayerName;
+      showScreen('game-screen');
+      loadCase();
+    }
+
+    function restartGame() {
+      startGame();
+    }
+
+    function exitGame() {
+      document.getElementById('exit-modal').classList.remove('hidden');
+    }
+
+    function confirmExit() {
+      document.getElementById('exit-modal').classList.add('hidden');
+      goHome();
+    }
+
+    function cancelExit() {
+      document.getElementById('exit-modal').classList.add('hidden');
+    }
+
+    // Load Case
+    function loadCase() {
+      if (currentRound >= 5) {
+        showResults();
+        return;
+      }
+
+      const caseData = cases[currentRound];
+      document.getElementById('round').textContent = currentRound + 1;
+      document.getElementById('patient-num').textContent = String(currentRound + 101).padStart(3, '0');
+      
+      // Update sample appearance
+      document.getElementById('sample-tube').style.setProperty('--sample-color', caseData.color);
+      document.getElementById('color-desc').textContent = caseData.colorName;
+      document.getElementById('color-desc').style.color = caseData.color;
+      document.getElementById('clarity-desc').textContent = caseData.clarity;
+
+      // Update test results
+      document.getElementById('ph-value').textContent = caseData.ph;
+      document.getElementById('protein-value').textContent = caseData.protein;
+      document.getElementById('protein-value').className = caseData.protein.includes('Positive') ? 'text-rose-400 font-semibold ml-1' : 'text-white font-semibold ml-1';
+      document.getElementById('glucose-value').textContent = caseData.glucose;
+      document.getElementById('glucose-value').className = caseData.glucose.includes('Positive') ? 'text-rose-400 font-semibold ml-1' : 'text-white font-semibold ml-1';
+      document.getElementById('blood-value').textContent = caseData.blood;
+      document.getElementById('blood-value').className = caseData.blood.includes('Positive') ? 'text-rose-400 font-semibold ml-1' : 'text-white font-semibold ml-1';
+      document.getElementById('wbc-value').textContent = caseData.wbc;
+      document.getElementById('wbc-value').className = caseData.wbc.includes('Positive') ? 'text-rose-400 font-semibold ml-1' : 'text-white font-semibold ml-1';
+      document.getElementById('nitrite-value').textContent = caseData.nitrites;
+      document.getElementById('nitrite-value').className = caseData.nitrites.includes('Positive') ? 'text-rose-400 font-semibold ml-1' : 'text-white font-semibold ml-1';
+
+      // Generate options
+      const optionsContainer = document.getElementById('options');
+      const shuffledOptions = shuffle(caseData.options);
+      optionsContainer.innerHTML = shuffledOptions.map(opt => `
+        <button onclick="selectAnswer('${opt}')" class="option-btn bg-slate-700 hover:bg-indigo-600 text-white font-semibold py-3 px-4 rounded-xl text-base transition-all text-left">
+          ${opt}
+        </button>
+      `).join('');
+
+      // Hide feedback
+      document.getElementById('feedback').classList.add('hidden');
+    }
+
+    // Select Answer
+    function selectAnswer(answer) {
+      const caseData = cases[currentRound];
+      const correct = answer === caseData.diagnosis;
+      const feedbackDiv = document.getElementById('feedback');
+      const feedbackContent = document.getElementById('feedback-content');
+
+      // Disable buttons
+      document.querySelectorAll('.option-btn').forEach(btn => {
+        btn.disabled = true;
+        if (btn.textContent.trim() === caseData.diagnosis) {
+          btn.className = 'option-btn bg-emerald-600 text-white font-semibold py-3 px-4 rounded-xl text-base';
+        } else if (btn.textContent.trim() === answer && !correct) {
+          btn.className = 'option-btn bg-rose-600 text-white font-semibold py-3 px-4 rounded-xl text-base shake';
+        } else {
+          btn.className = 'option-btn bg-slate-600 text-slate-400 font-semibold py-3 px-4 rounded-xl text-base';
+        }
+      });
+
+      if (correct) {
+        score += 20;
+        document.getElementById('score').textContent = score;
+        feedbackContent.className = 'rounded-xl p-4 text-center bg-emerald-500/20 border border-emerald-500/30';
+        feedbackContent.innerHTML = `
+          <p class="text-emerald-400 font-bold text-lg mb-1">✅ Correct!</p>
+          <p class="text-slate-300 text-sm">${caseData.explanation}</p>
+        `;
+        createConfetti();
+      } else {
+        feedbackContent.className = 'rounded-xl p-4 text-center bg-rose-500/20 border border-rose-500/30';
+        feedbackContent.innerHTML = `
+          <p class="text-rose-400 font-bold text-lg mb-1">❌ Incorrect</p>
+          <p class="text-slate-300 text-sm">The correct answer was <strong>${caseData.diagnosis}</strong>.</p>
+          <p class="text-slate-400 text-sm mt-1">${caseData.explanation}</p>
+        `;
+      }
+
+      feedbackDiv.classList.remove('hidden');
+
+      // Next round after delay
+      setTimeout(() => {
+        currentRound++;
+        loadCase();
+      }, 2500);
+    }
+
+    // Confetti Effect
+    function createConfetti() {
+      const colors = ['#f59e0b', '#10b981', '#3b82f6', '#ec4899', '#8b5cf6'];
+      const container = document.getElementById('game-screen');
+      for (let i = 0; i < 20; i++) {
+        const confetti = document.createElement('div');
+        confetti.className = 'confetti';
+        confetti.style.left = Math.random() * 100 + '%';
+        confetti.style.top = '20%';
+        confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+        confetti.style.animationDelay = Math.random() * 0.3 + 's';
+        confetti.style.borderRadius = Math.random() > 0.5 ? '50%' : '0';
+        container.appendChild(confetti);
+        setTimeout(() => confetti.remove(), 1000);
+      }
+    }
+
+    // Show Results
+    function showResults() {
+      document.getElementById('final-score').textContent = score;
+      const resultsEmoji = document.getElementById('results-emoji');
+      const resultsMessage = document.getElementById('results-message');
+
+      if (score >= 80) {
+        resultsEmoji.textContent = '🏆';
+        resultsMessage.textContent = 'Outstanding Lab Technician!';
+      } else if (score >= 60) {
+        resultsEmoji.textContent = '🌟';
+        resultsMessage.textContent = 'Great diagnostic skills!';
+      } else if (score >= 40) {
+        resultsEmoji.textContent = '👍';
+        resultsMessage.textContent = 'Good effort, keep learning!';
+      } else {
+        resultsEmoji.textContent = '📚';
+        resultsMessage.textContent = 'Study up and try again!';
+      }
+
+      // Save score to Data SDK
+      saveScore();
+      showScreen('results-screen');
+    }
+
+    // Data SDK Handler
+    const dataHandler = {
+      onDataChanged(data) {
+        leaderboard = data.sort((a, b) => b.score - a.score);
+        updateLeaderboardDisplay();
+      }
+    };
+
+    async function saveScore() {
+      const result = await window.dataSdk.create({
+        playerName: currentPlayerName,
+        score: score,
+        completedAt: new Date().toISOString()
+      });
+
+      if (!result.isOk) {
+        console.error('Error saving score:', result.error);
+      }
+    }
+
+    function updateLeaderboardDisplay() {
+      const leaderboardList = document.getElementById('leaderboard-list');
+      if (!leaderboardList) return;
+
+      if (leaderboard.length === 0) {
+        leaderboardList.innerHTML = '<p class="text-slate-400">No scores yet. Be the first!</p>';
+        return;
+      }
+
+      leaderboardList.innerHTML = leaderboard.slice(0, 5).map((entry, index) => {
+        const medal = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `${index + 1}.`;
+        return `
+          <div class="flex justify-between items-center bg-slate-700/30 rounded-lg p-2">
+            <span class="text-slate-300">${medal} ${entry.playerName}</span>
+            <span class="text-emerald-400 font-bold">${entry.score}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Element SDK Setup
+    const defaultConfig = {
+      game_title: 'Urinalysis Lab',
+      welcome_message: 'Become a lab technician! Analyze urine samples and diagnose patients correctly.',
+      name_placeholder: 'Enter your name',
+      font_family: 'Nunito',
+      font_size: 16,
+      background_color: '#1e293b',
+      surface_color: '#334155',
+      text_color: '#f1f5f9',
+      primary_color: '#10b981',
+      secondary_color: '#f59e0b'
+    };
+
+    async function onConfigChange(config) {
+      document.getElementById('title-text').textContent = config.game_title || defaultConfig.game_title;
+      document.getElementById('welcome-text').textContent = config.welcome_message || defaultConfig.welcome_message;
+      document.getElementById('player-name').placeholder = config.name_placeholder || defaultConfig.name_placeholder;
+      
+      const font = config.font_family || defaultConfig.font_family;
+      document.body.style.fontFamily = `${font}, sans-serif`;
+    }
+
+    function mapToCapabilities(config) {
+      return {
+        recolorables: [
+          {
+            get: () => config.background_color || defaultConfig.background_color,
+            set: (v) => { config.background_color = v; window.elementSdk.setConfig({ background_color: v }); }
+          },
+          {
+            get: () => config.surface_color || defaultConfig.surface_color,
+            set: (v) => { config.surface_color = v; window.elementSdk.setConfig({ surface_color: v }); }
+          },
+          {
+            get: () => config.text_color || defaultConfig.text_color,
+            set: (v) => { config.text_color = v; window.elementSdk.setConfig({ text_color: v }); }
+          },
+          {
+            get: () => config.primary_color || defaultConfig.primary_color,
+            set: (v) => { config.primary_color = v; window.elementSdk.setConfig({ primary_color: v }); }
+          },
+          {
+            get: () => config.secondary_color || defaultConfig.secondary_color,
+            set: (v) => { config.secondary_color = v; window.elementSdk.setConfig({ secondary_color: v }); }
+          }
+        ],
+        borderables: [],
+        fontEditable: {
+          get: () => config.font_family || defaultConfig.font_family,
+          set: (v) => { config.font_family = v; window.elementSdk.setConfig({ font_family: v }); }
+        },
+        fontSizeable: {
+          get: () => config.font_size || defaultConfig.font_size,
+          set: (v) => { config.font_size = v; window.elementSdk.setConfig({ font_size: v }); }
+        }
+      };
+    }
+
+    function mapToEditPanelValues(config) {
+      return new Map([
+        ['game_title', config.game_title || defaultConfig.game_title],
+        ['welcome_message', config.welcome_message || defaultConfig.welcome_message],
+        ['name_placeholder', config.name_placeholder || defaultConfig.name_placeholder]
+      ]);
+    }
+
+    // Initialize
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange,
+        mapToCapabilities,
+        mapToEditPanelValues
+      });
+    }
+
+    // Initialize Data SDK
+    if (window.dataSdk) {
+      window.dataSdk.init(dataHandler);
+    }
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9d23d1d840a14b82',t:'MTc3MTgxOTI2My4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
